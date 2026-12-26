@@ -9,7 +9,7 @@ export default function Page() {
         <div className="hidden md:flex gap-8 text-xs font-semibold uppercase tracking-widest">
           <a href="#" className="hover:opacity-50 transition-opacity">Work</a>
           <a href="#" className="hover:opacity-50 transition-opacity">Expertise</a>
-          <a href="#" className="hover:opacity-50 transition-opacity">Studio</a>
+          <a href="/raids" className="hover:opacity-50 transition-opacity">Raids</a>
           <a href="#" className="hover:opacity-50 transition-opacity">Contact</a>
         </div>
         <a 
