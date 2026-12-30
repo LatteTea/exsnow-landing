@@ -21,10 +21,11 @@ export async function POST(request: Request) {
   const webhookUrl = process.env.GOOGLE_SHEET_WEBHOOK_URL?.trim();
 
   if (!webhookUrl) {
+    console.error("[api/raids] GOOGLE_SHEET_WEBHOOK_URL is not configured.");
     return NextResponse.json(
       {
         error:
-          "Konfigurasi GOOGLE_SHEET_WEBHOOK_URL belum disetel di environment server (.env.local).",
+          "Layanan penyimpanan skor sedang tidak tersedia. Silakan coba lagi nanti.",
       },
       { status: 503 }
     );
@@ -86,45 +87,33 @@ export async function POST(request: Request) {
     }
 
     if (!response.ok || parsed?.ok !== true) {
-      // Apps Script answers 200 with an HTML page when the deployed version
-      // lacks the handler, so detect it before the generic fallback.
+      // Log detailed diagnostics on the server without exposing paths or
+      // internal deployment details to the client.
       if (/(Script function not found|Fungsi skrip tidak ditemukan):\s*doPost/i.test(rawText)) {
-        return NextResponse.json(
-          {
-            error:
-              "Deployment Apps Script tidak memiliki fungsi doPost. Tempel isi google-apps-script/Code.gs ke editor Apps Script, simpan, lalu Deploy > Manage deployments > Edit > Version: New version > Deploy.",
-          },
-          { status: 502 }
+        console.error("[api/raids] Apps Script deployment is missing doPost.");
+      } else if (/accounts\.google\.com|ServiceLogin/i.test(rawText)) {
+        console.error("[api/raids] Apps Script requires authentication (set access to Anyone).");
+      } else {
+        const cleanedBody = rawText
+          .replace(/<style[\s\S]*?<\/style>/gi, " ")
+          .replace(/<script[\s\S]*?<\/script>/gi, " ")
+          .replace(/<title[\s\S]*?<\/title>/gi, " ")
+          .replace(/<[^>]+>/g, " ")
+          .replace(/&nbsp;/gi, " ")
+          .replace(/\s+/g, " ")
+          .trim()
+          .slice(0, 220);
+
+        console.error(
+          "[api/raids] Webhook rejected request:",
+          response.status,
+          parsed?.error || cleanedBody || "missing ok: true"
         );
       }
-
-      if (/accounts\.google\.com|ServiceLogin/i.test(rawText)) {
-        return NextResponse.json(
-          {
-            error:
-              "Apps Script meminta login. Ubah deployment Web app ke Execute as: Me dan Who has access: Anyone.",
-          },
-          { status: 502 }
-        );
-      }
-
-      const cleanedBody = rawText
-        .replace(/<style[\s\S]*?<\/style>/gi, " ")
-        .replace(/<script[\s\S]*?<\/script>/gi, " ")
-        .replace(/<title[\s\S]*?<\/title>/gi, " ")
-        .replace(/<[^>]+>/g, " ")
-        .replace(/&nbsp;/gi, " ")
-        .replace(/\s+/g, " ")
-        .trim()
-        .slice(0, 220);
-
-      const plainHint = parsed?.error || cleanedBody;
 
       return NextResponse.json(
         {
-          error: plainHint
-            ? `Google Sheet belum menyimpan data: ${plainHint}`
-            : "Google Sheet tidak mengembalikan konfirmasi simpan (ok: true). Periksa deployment Apps Script.",
+          error: "Gagal menyimpan skor. Silakan coba lagi beberapa saat.",
         },
         { status: 502 }
       );
@@ -132,18 +121,20 @@ export async function POST(request: Request) {
 
     return NextResponse.json({
       ok: true,
-      message: "Skor berhasil disimpan ke Google Sheet.",
+      message: "Skor berhasil disimpan.",
     });
   } catch (error) {
     const isTimeout =
       error instanceof Error &&
       (error.name === "TimeoutError" || error.name === "AbortError");
 
+    console.error("[api/raids] Webhook request failed:", error);
+
     return NextResponse.json(
       {
         error: isTimeout
-          ? "Koneksi ke Google Sheet timeout. Silakan coba submit ulang."
-          : "Gagal menghubungi Google Sheet. Coba lagi beberapa saat.",
+          ? "Permintaan terlalu lama diproses. Silakan coba kirim ulang."
+          : "Gagal menyimpan skor. Silakan coba lagi beberapa saat.",
       },
       { status: 502 }
     );

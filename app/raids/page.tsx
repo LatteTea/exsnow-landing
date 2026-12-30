@@ -219,7 +219,7 @@ export default function RaidsPage() {
           difficulty: diff || prev.difficulty,
         }));
       } else {
-        setScanLabel(`3/${totalSteps} Memindai Skor Light / Heavy / Elastic...`);
+        setScanLabel(`3/${totalSteps} Memindai Skor`);
         const armorRes = await Tesseract.recognize(enhanceRegion(img, armorBox), "eng");
         if (scanId !== activeScanRef.current) return;
 
@@ -281,26 +281,31 @@ export default function RaidsPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
       });
-      const body = (await res.json()) as { message?: string; error?: string };
+      let body: { message?: string; error?: string } = {};
+      try {
+        body = (await res.json()) as { message?: string; error?: string };
+      } catch {
+        body = {};
+      }
 
       if (!res.ok) {
         setNotice({
           kind: "error",
-          text: body.error ?? "Gagal menyimpan skor ke Google Sheet.",
+          text: body.error ?? "Gagal menyimpan skor. Silakan coba lagi beberapa saat.",
         });
         return;
       }
 
       setNotice({
         kind: "ok",
-        text: body.message ?? "Skor berhasil disimpan ke Google Sheet.",
+        text: body.message ?? "Skor berhasil disimpan.",
       });
       setFormData((prev) => ({ ...EMPTY_FORM, raidType: prev.raidType }));
       clearPreview();
     } catch {
       setNotice({
         kind: "error",
-        text: "Koneksi gagal. Pastikan server aktif lalu coba lagi.",
+        text: "Gagal terhubung ke server. Periksa koneksi internet lalu coba lagi.",
       });
     } finally {
       setIsSubmitting(false);
@@ -326,7 +331,7 @@ export default function RaidsPage() {
       <main>
         <section className="px-6 md:px-12 pt-10 pb-8 border-b-4 border-black">
           <h1 className="text-5xl md:text-8xl font-black uppercase tracking-tighter leading-none">
-            Submit Raid Score
+            Submit Raid Score (Beta)
           </h1>
           <p className="mt-3 text-sm md:text-base font-medium text-gray-600">
             Arsip skor Grand Assault dan Total Assault Ex-Snow Community.
@@ -417,8 +422,7 @@ export default function RaidsPage() {
               2. Isi Data & Cek Skor
             </h2>
             <p className="text-sm text-gray-600 mb-6">
-              Lengkapi <strong>Nickname</strong> dan <strong>Murid</strong>, lalu
-              periksa angka hasil pemindaian di bawah.
+              Isi atau Ubah data di bawah bila terdapat data yang tidak akurat.
             </p>
 
             <form onSubmit={handleSubmit} className="space-y-5">
@@ -555,7 +559,7 @@ export default function RaidsPage() {
                             htmlFor="raid-light-score"
                             className="block text-xs font-bold uppercase tracking-wide mb-1 text-red-700"
                           >
-                            Light Armor
+                            Score 1
                           </label>
                           <input
                             id="raid-light-score"
@@ -572,7 +576,7 @@ export default function RaidsPage() {
                             htmlFor="raid-heavy-score"
                             className="block text-xs font-bold uppercase tracking-wide mb-1 text-yellow-700"
                           >
-                            Heavy Armor
+                            Score 2
                           </label>
                           <input
                             id="raid-heavy-score"
@@ -589,7 +593,7 @@ export default function RaidsPage() {
                             htmlFor="raid-elastic-score"
                             className="block text-xs font-bold uppercase tracking-wide mb-1 text-purple-700"
                           >
-                            Elastic Armor
+                            Score 3
                           </label>
                           <input
                             id="raid-elastic-score"
