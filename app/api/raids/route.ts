@@ -86,6 +86,28 @@ export async function POST(request: Request) {
     }
 
     if (!response.ok || parsed?.ok !== true) {
+      // Apps Script answers 200 with an HTML page when the deployed version
+      // lacks the handler, so detect it before the generic fallback.
+      if (/(Script function not found|Fungsi skrip tidak ditemukan):\s*doPost/i.test(rawText)) {
+        return NextResponse.json(
+          {
+            error:
+              "Deployment Apps Script tidak memiliki fungsi doPost. Tempel isi google-apps-script/Code.gs ke editor Apps Script, simpan, lalu Deploy > Manage deployments > Edit > Version: New version > Deploy.",
+          },
+          { status: 502 }
+        );
+      }
+
+      if (/accounts\.google\.com|ServiceLogin/i.test(rawText)) {
+        return NextResponse.json(
+          {
+            error:
+              "Apps Script meminta login. Ubah deployment Web app ke Execute as: Me dan Who has access: Anyone.",
+          },
+          { status: 502 }
+        );
+      }
+
       const cleanedBody = rawText
         .replace(/<style[\s\S]*?<\/style>/gi, " ")
         .replace(/<script[\s\S]*?<\/script>/gi, " ")
